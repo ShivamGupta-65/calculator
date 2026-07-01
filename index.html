@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>CalcVault</title>
+<meta name="theme-color" content="#04111f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#04111f;
+  --bg-2:#081b2e;
+  --panel: rgba(255,255,255,0.05);
+  --panel-strong: rgba(255,255,255,0.09);
+  --border: rgba(255,255,255,0.09);
+  --border-strong: rgba(255,255,255,0.16);
+  --text: #eaf2fb;
+  --text-dim: rgba(234,242,251,0.55);
+  --text-faint: rgba(234,242,251,0.32);
+  --accent: #3b9eff;
+  --accent-dim: rgba(59,158,255,0.15);
+  --danger: #f87171;
+  --danger-dim: rgba(248,113,113,0.15);
+  --ok: #34d399;
+  --ok-dim: rgba(52,211,153,0.15);
+  --radius: 20px;
+  --radius-sm: 12px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{
+  margin:0;padding:0;height:100%;width:100%;
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(59,158,255,0.13), transparent 60%),
+    radial-gradient(900px 600px at 110% 10%, rgba(52,211,153,0.07), transparent 55%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+  color:var(--text);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  overflow:hidden;
+  -webkit-user-select:none;user-select:none;
+}
+button{font-family:inherit;-webkit-user-select:none;user-select:none;}
+input,textarea{font-family:inherit;}
+#app{position:relative;height:100dvh;width:100vw;overflow:hidden;}
+
+.screen{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  transform:translateX(3%);
+  opacity:0;
+  pointer-events:none;
+  transition:transform .38s cubic-bezier(.22,.9,.32,1), opacity .3s ease;
+}
+.screen.active{
+  transform:translateX(0);
+  opacity:1;
+  pointer-events:auto;
+}
+
+/* ===== TOP MENU BUTTON (calculator) ===== */
+.dots-btn{
+  position:absolute;top:14px;left:14px;z-index:40;
+  width:40px;height:40px;border:none;background:transparent;
+  color:var(--text);font-size:20px;letter-spacing:2px;
+  opacity:0.18;border-radius:50%;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:opacity .2s ease, background .2s ease;
+}
+.dots-btn:hover, .dots-btn:active{opacity:0.55;background:rgba(255,255,255,0.06);}
+.dots-btn.armed{opacity:0.9;color:var(--accent);}
+
+.dropdown{
+  position:absolute;top:56px;left:10px;z-index:50;
+  min-width:220px;
+  background:rgba(10,26,42,0.92);
+  backdrop-filter:blur(24px);
+  border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);
+  box-shadow:0 20px 50px rgba(0,0,0,0.5);
+  overflow:hidden;
+  transform:scale(.94) translateY(-6px);opacity:0;pointer-events:none;
+  transition:transform .16s ease, opacity .16s ease;
+}
+.dropdown.open{transform:scale(1) translateY(0);opacity:1;pointer-events:auto;}
+.dropdown.right{left:auto;right:10px;}
+.dropdown button{
+  display:flex;align-items:center;gap:10px;
+  width:100%;text-align:left;padding:13px 16px;
+  background:none;border:none;color:var(--text);
+  font-size:14.5px;font-weight:500;cursor:pointer;
+  border-bottom:1px solid rgba(255,255,255,0.05);
+}
+.dropdown button:last-child{border-bottom:none;}
+.dropdown button:hover{background:rgba(255,255,255,0.06);}
+.dropdown button.danger{color:var(--danger);}
+.dropdown .ico{width:18px;text-align:center;opacity:.85;font-size:15px;}
+
+/* ===== CALCULATOR ===== */
+#screen-calc{padding:0;}
+.calc-display{
+  flex:0 0 auto;
+  padding:70px 24px 18px;
+  display:flex;flex-direction:column;justify-content:flex-end;
+  min-height:26vh;
+}
+.calc-history{
+  font-size:15px;color:var(--text-faint);min-height:20px;
+  text-align:right;font-weight:500;letter-spacing:.2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.calc-current{
+  font-size:clamp(38px,11vw,64px);font-weight:700;
+  text-align:right;color:var(--text);letter-spacing:-1px;
+  line-height:1.1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  margin-top:6px;
+}
+.calc-preview{
+  font-size:16px;color:var(--accent);opacity:.75;
+  text-align:right;min-height:20px;margin-top:6px;font-weight:600;
+}
+.calc-pad{
+  flex:1 1 auto;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  grid-template-rows:repeat(6,1fr);
+  gap:10px;
+  padding:12px 14px calc(14px + env(safe-area-inset-bottom));
+}
+.key{
+  border:1px solid var(--border);
+  background:var(--panel);
+  backdrop-filter:blur(14px);
+  border-radius:var(--radius-sm);
+  color:var(--text);
+  font-size:22px;font-weight:600;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+  transition:transform .08s ease, background .15s ease, border-color .15s ease;
+}
+.key:active{transform:scale(0.94);background:var(--panel-strong);}
+.key.op{color:var(--accent);border-color:rgba(59,158,255,0.25);}
+.key.fn{color:var(--text-dim);font-size:18px;}
+.key.equals{
+  grid-column:span 4;
+  background:linear-gradient(135deg, var(--accent), #2b7fd6);
+  border:none;color:#fff;font-size:24px;font-weight:700;
+  box-shadow:0 8px 24px rgba(59,158,255,0.35);
+}
+.key.equals:active{transform:scale(0.98);}
+
+/* ===== VAULT ARM ANIMATION ===== */
+#vault-arm-overlay{
+  position:fixed;inset:0;z-index:200;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(4,17,31,0.4);
+  opacity:0;pointer-events:none;
+  transition:opacity .25s ease;
+}
+#vault-arm-overlay.show{opacity:1;}
+.arm-badge{
+  background:rgba(10,26,42,0.85);
+  border:1px solid var(--accent);
+  border-radius:20px;
+  padding:22px 34px;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  box-shadow:0 0 60px rgba(59,158,255,0.5);
+  transform:scale(.7);
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1);
+}
+#vault-arm-overlay.show .arm-badge{transform:scale(1);}
+.arm-badge .icon{font-size:34px;}
+.arm-badge .label{font-size:14px;font-weight:700;letter-spacing:1.5px;color:var(--accent);text-transform:uppercase;}
+
+/* ===== VAULT HOME ===== */
+.vault-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:26px 20px 10px;position:relative;
+}
+.vault-header h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.3px;}
+.icon-btn{
+  width:38px;height:38px;border-radius:50%;border:none;background:var(--panel);
+  color:var(--text);font-size:18px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;border:1px solid var(--border);
+}
+.icon-btn:active{background:var(--panel-strong);}
+.folder-grid{
+  padding:16px 20px 20px;
+  display:grid;grid-template-columns:1fr 1fr;gap:14px;
+  overflow-y:auto;flex:1;
+}
+.folder-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  padding:22px 16px;display:flex;flex-direction:column;gap:10px;cursor:pointer;
+  backdrop-filter:blur(14px);
+  transition:transform .12s ease, background .15s ease;
+}
+.folder-card:active{transform:scale(0.97);background:var(--panel-strong);}
+.folder-card .f-icon{font-size:34px;}
+.folder-card .f-name{font-size:16px;font-weight:700;}
+.folder-card .f-count{font-size:12.5px;color:var(--text-dim);font-weight:500;}
+
+/* ===== FOLDER DETAIL ===== */
+.folder-header{
+  display:flex;align-items:center;gap:10px;
+  padding:18px 14px 12px;border-bottom:1px solid var(--border);
+}
+.folder-header .title-block{flex:1;display:flex;align-items:center;gap:8px;min-width:0;}
+.folder-header .title-block .t-icon{font-size:18px;}
+.folder-header .title-block .t-text{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.folder-header .t-count{font-size:12px;color:var(--text-dim);font-weight:500;margin-left:4px;flex-shrink:0;}
+.folder-actions{display:flex;align-items:center;gap:6px;}
+.upload-group{position:relative;display:flex;}
+.btn-pill{
+  display:flex;align-items:center;gap:6px;
+  background:var(--accent-dim);color:var(--accent);border:1px solid rgba(59,158,255,.3);
+  border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;
+}
+.btn-pill.small{padding:8px 10px;}
+.upload-arrow{
+  border:1px solid rgba(59,158,255,.3);border-left:none;
+  background:var(--accent-dim);color:var(--accent);
+  border-radius:0 999px 999px 0;padding:8px 9px;cursor:pointer;font-size:11px;
+}
+.upload-group .btn-pill{border-radius:999px 0 0 999px;border-right:none;}
+
+.folder-body{flex:1;overflow-y:auto;position:relative;}
+.gallery-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;
+}
+@media (min-width:700px){ .gallery-grid{grid-template-columns:repeat(5,1fr);} }
+@media (min-width:1100px){ .gallery-grid{grid-template-columns:repeat(6,1fr);} }
+.grid-item{
+  position:relative;aspect-ratio:1/1;overflow:hidden;background:#0a1a2c;cursor:pointer;
+}
+.grid-item img,.grid-item video{width:100%;height:100%;object-fit:cover;display:block;}
+.grid-item .play-badge{
+  position:absolute;bottom:6px;right:6px;font-size:13px;
+  background:rgba(0,0,0,0.55);border-radius:50%;width:22px;height:22px;
+  display:flex;align-items:center;justify-content:center;color:#fff;
+}
+.grid-item .chk{
+  position:absolute;top:6px;left:6px;width:20px;height:20px;border-radius:50%;
+  border:2px solid rgba(255,255,255,0.85);background:rgba(0,0,0,0.35);
+  display:none;align-items:center;justify-content:center;font-size:11px;color:#fff;
+  z-index:2;
+}
+.grid-item.dim::before{content:"";position:absolute;inset:0;background:rgba(4,17,31,0.35);z-index:1;}
+.gallery-grid.select-mode .chk{display:flex;}
+.grid-item.selected .chk{background:var(--accent);border-color:var(--accent);}
+.grid-item.selected .chk::after{content:"✓";}
+
+.audio-list, .notes-list{padding:10px;display:flex;flex-direction:column;gap:10px;}
+.audio-row{
+  display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--border);
+  border-radius:var(--radius-sm);padding:10px 12px;
+}
+.audio-row .chk{
+  width:20px;height:20px;border-radius:50%;border:2px solid var(--border-strong);
+  display:none;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;color:#fff;
+}
+.audio-list.select-mode .chk{display:flex;}
+.audio-row.selected .chk{background:var(--accent);border-color:var(--accent);}
+.audio-row.selected .chk::after{content:"✓";}
+.audio-row .a-name{font-size:12.5px;color:var(--text-dim);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.audio-row .a-main{flex:1;min-width:0;}
+.audio-row audio{width:100%;height:32px;}
+
+.note-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:14px 16px;display:flex;flex-direction:column;gap:6px;
+}
+.note-card .n-title{font-size:15px;font-weight:700;}
+.note-card .n-body{font-size:13.5px;color:var(--text-dim);white-space:pre-wrap;max-height:80px;overflow:hidden;line-height:1.4;}
+.note-card .n-actions{display:flex;gap:8px;margin-top:6px;}
+.note-card .n-actions button{
+  border:none;background:var(--panel-strong);color:var(--text);border-radius:8px;
+  padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid var(--border);
+}
+.note-card .n-actions button.danger{color:var(--danger);}
+.note-card .n-actions button.ok{color:var(--ok);}
+
+.empty-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;padding:40px 20px;text-align:center;color:var(--text-dim);gap:8px;
+}
+.empty-state .e-icon{font-size:40px;opacity:.5;}
+.empty-state .e-text{font-size:14px;font-weight:600;}
+
+/* ===== BOTTOM SELECT BAR ===== */
+.select-bar{
+  position:absolute;left:0;right:0;bottom:0;z-index:30;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  background:rgba(8,20,34,0.92);backdrop-filter:blur(20px);
+  border-top:1px solid var(--border-strong);
+  transform:translateY(100%);transition:transform .25s ease;
+}
+.select-bar.show{transform:translateY(0);}
+.select-bar .sb-count{font-size:13px;font-weight:700;color:var(--text);flex:1;}
+.select-bar button{
+  border:none;background:none;color:var(--text);font-size:13px;font-weight:700;
+  display:flex;align-items:center;gap:5px;padding:8px 10px;border-radius:8px;cursor:pointer;
+}
+.select-bar button.danger{color:var(--danger);}
+.select-bar button.cancel{color:var(--text-dim);}
+
+/* ===== MODALS ===== */
+.modal-backdrop{
+  position:fixed;inset:0;z-index:100;background:rgba(2,10,18,0.72);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+  opacity:0;pointer-events:none;transition:opacity .2s ease;
+}
+.modal-backdrop.open{opacity:1;pointer-events:auto;}
+.modal-box{
+  background:rgba(10,26,42,0.96);border:1px solid var(--border-strong);border-radius:var(--radius);
+  width:100%;max-width:380px;padding:22px;
+  transform:translateY(14px) scale(.97);transition:transform .2s ease;
+  box-shadow:0 30px 70px rgba(0,0,0,0.55);
+}
+.modal-backdrop.open .modal-box{transform:translateY(0) scale(1);}
+.modal-box h3{margin:0 0 14px;font-size:17px;font-weight:800;}
+.modal-box p{font-size:13.5px;color:var(--text-dim);line-height:1.55;margin:0 0 16px;}
+.modal-choice-btn{
+  display:block;width:100%;text-align:left;padding:14px 16px;margin-bottom:10px;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);
+  color:var(--text);font-size:14.5px;font-weight:600;cursor:pointer;
+}
+.modal-choice-btn:active{background:var(--panel-strong);}
+.modal-choice-btn .mc-sub{display:block;font-size:12px;color:var(--text-dim);font-weight:400;margin-top:2px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px;}
+.modal-actions button{
+  padding:10px 18px;border-radius:10px;border:none;font-size:13.5px;font-weight:700;cursor:pointer;
+}
+.modal-actions .btn-ghost{background:var(--panel);color:var(--text);border:1px solid var(--border);}
+.modal-actions .btn-primary{background:var(--accent);color:#fff;}
+.modal-actions .btn-danger{background:var(--danger);color:#fff;}
+.modal-box input[type=text], .modal-box textarea{
+  width:100%;background:var(--panel);border:1px solid var(--border);border-radius:10px;
+  color:var(--text);padding:12px 14px;font-size:14px;margin-bottom:12px;outline:none;
+}
+.modal-box input[type=text]:focus, .modal-box textarea:focus{border-color:var(--accent);}
+.modal-box textarea{min-height:140px;resize:vertical;font-family:inherit;line-height:1.5;}
+
+/* full-screen preview */
+.preview-modal{
+  position:fixed;inset:0;z-index:120;background:rgba(2,6,12,0.97);
+  display:flex;flex-direction:column;
+  opacity:0;pointer-events:none;transition:opacity .2s ease;
+}
+.preview-modal.open{opacity:1;pointer-events:auto;}
+.preview-top{display:flex;justify-content:space-between;align-items:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));}
+.preview-body{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 10px;}
+.preview-body img, .preview-body video{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;}
+.preview-bottom{display:flex;justify-content:center;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));}
+.preview-bottom button{
+  display:flex;align-items:center;gap:8px;background:var(--accent);color:#fff;border:none;
+  padding:13px 26px;border-radius:999px;font-size:14px;font-weight:700;cursor:pointer;
+}
+
+/* toasts */
+#toast-container{
+  position:fixed;bottom:24px;left:0;right:0;display:flex;flex-direction:column;align-items:center;
+  gap:8px;z-index:300;pointer-events:none;padding-bottom:env(safe-area-inset-bottom);
+}
+.toast{
+  background:rgba(10,26,42,0.95);border:1px solid var(--border-strong);color:var(--text);
+  padding:12px 20px;border-radius:999px;font-size:13.5px;font-weight:600;
+  box-shadow:0 10px 30px rgba(0,0,0,0.4);
+  transform:translateY(10px);opacity:0;transition:transform .25s ease, opacity .25s ease;
+  max-width:86vw;text-align:center;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.ok{border-color:rgba(52,211,153,.4);color:var(--ok);}
+.toast.danger{border-color:rgba(248,113,113,.4);color:var(--danger);}
+
+::-webkit-scrollbar{width:0;height:0;}
+@media (prefers-reduced-motion: reduce){
+  *{transition-duration:0.01ms !important;animation-duration:0.01ms !important;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= CALCULATOR SCREEN ================= -->
+  <section class="screen active" id="screen-calc">
+    <button class="dots-btn" id="calc-menu-btn" aria-label="Menu">⋯</button>
+    <div class="dropdown" id="calc-menu">
+      <button id="menu-vault-mode"><span class="ico">🔒</span> Vault Mode</button>
+      <button id="menu-install"><span class="ico">⬇</span> Install App</button>
+      <button id="menu-howto"><span class="ico">ℹ</span> How to use Vault</button>
+    </div>
+
+    <div class="calc-display">
+      <div class="calc-history" id="calc-history"></div>
+      <div class="calc-current" id="calc-current">0</div>
+      <div class="calc-preview" id="calc-preview"></div>
+    </div>
+
+    <div class="calc-pad" id="calc-pad">
+      <button class="key fn" data-act="ac">AC</button>
+      <button class="key fn" data-act="back">⌫</button>
+      <button class="key fn" data-act="paren">( )</button>
+      <button class="key op" data-val="%">%</button>
+
+      <button class="key" data-val="7">7</button>
+      <button class="key" data-val="8">8</button>
+      <button class="key" data-val="9">9</button>
+      <button class="key op" data-val="÷">÷</button>
+
+      <button class="key" data-val="4">4</button>
+      <button class="key" data-val="5">5</button>
+      <button class="key" data-val="6">6</button>
+      <button class="key op" data-val="×">×</button>
+
+      <button class="key" data-val="1">1</button>
+      <button class="key" data-val="2">2</button>
+      <button class="key" data-val="3">3</button>
+      <button class="key op" data-val="-">−</button>
+
+      <button class="key fn" data-act="sign">±</button>
+      <button class="key" data-val="0">0</button>
+      <button class="key" data-val=".">.</button>
+      <button class="key op" data-val="+">+</button>
+
+      <button class="key equals" data-act="equals">=</button>
+    </div>
+  </section>
+
+  <!-- ================= VAULT ARM ANIMATION ================= -->
+  <div id="vault-arm-overlay">
+    <div class="arm-badge">
+      <div class="icon">🔒</div>
+      <div class="label">Vault Mode Armed</div>
+    </div>
+  </div>
+
+  <!-- ================= VAULT HOME SCREEN ================= -->
+  <section class="screen" id="screen-vault-home">
+    <div class="vault-header">
+      <h1>Vault</h1>
+      <button class="icon-btn" id="vault-menu-btn">⋯</button>
+      <div class="dropdown right" id="vault-menu">
+        <button id="vh-reset-pw"><span class="ico">🔑</span> Reset Password</button>
+        <button id="vh-clear" class="danger"><span class="ico">🗑</span> Clear Vault</button>
+        <button id="vh-close"><span class="ico">✕</span> Close Vault</button>
+      </div>
+    </div>
+    <div class="folder-grid">
+      <div class="folder-card" data-folder="photos">
+        <div class="f-icon">🖼</div>
+        <div class="f-name">Photos</div>
+        <div class="f-count" id="count-photos">0 items</div>
+      </div>
+      <div class="folder-card" data-folder="videos">
+        <div class="f-icon">🎬</div>
+        <div class="f-name">Videos</div>
+        <div class="f-count" id="count-videos">0 items</div>
+      </div>
+      <div class="folder-card" data-folder="audio">
+        <div class="f-icon">🎧</div>
+        <div class="f-name">Audio</div>
+        <div class="f-count" id="count-audio">0 items</div>
+      </div>
+      <div class="folder-card" data-folder="notes">
+        <div class="f-icon">📝</div>
+        <div class="f-name">Notes</div>
+        <div class="f-count" id="count-notes">0 items</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FOLDER DETAIL SCREEN ================= -->
+  <section class="screen" id="screen-folder">
+    <div class="folder-header">
+      <button class="icon-btn" id="folder-back">←</button>
+      <div class="title-block">
+        <span class="t-icon" id="folder-t-icon"></span>
+        <span class="t-text" id="folder-t-text"></span>
+        <span class="t-count" id="folder-t-count"></span>
+      </div>
+      <div class="folder-actions" id="folder-actions"></div>
+    </div>
+    <div class="folder-body" id="folder-body"></div>
+    <div class="select-bar" id="select-bar">
+      <span class="sb-count" id="sb-count">0 selected</span>
+      <button id="sb-save">⇩ Save</button>
+      <button id="sb-delete" class="danger">🗑 Delete</button>
+      <button id="sb-cancel" class="cancel">Cancel</button>
+    </div>
+  </section>
+
+  <!-- ============ hidden file input ============ -->
+  <input type="file" id="file-input" style="display:none">
+
+  <!-- ============ UPLOAD CHOICE MODAL ============ -->
+  <div class="modal-backdrop" id="modal-upload">
+    <div class="modal-box">
+      <h3>Upload</h3>
+      <button class="modal-choice-btn" id="upload-single">Single Select<span class="mc-sub">Choose one file</span></button>
+      <button class="modal-choice-btn" id="upload-multi">Multi Select<span class="mc-sub">Choose multiple files at once</span></button>
+      <div class="modal-actions"><button class="btn-ghost" id="upload-cancel">Cancel</button></div>
+    </div>
+  </div>
+
+  <!-- ============ SAVE DROPDOWN MODAL ============ -->
+  <div class="modal-backdrop" id="modal-save">
+    <div class="modal-box">
+      <h3>Save</h3>
+      <button class="modal-choice-btn" id="save-selected">Download Selected</button>
+      <button class="modal-choice-btn" id="save-all">Download All</button>
+      <div class="modal-actions"><button class="btn-ghost" id="save-cancel">Cancel</button></div>
+    </div>
+  </div>
+
+  <!-- ============ CONFIRM MODAL (generic) ============ -->
+  <div class="modal-backdrop" id="modal-confirm">
+    <div class="modal-box">
+      <h3 id="confirm-title">Are you sure?</h3>
+      <p id="confirm-text"></p>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="confirm-cancel">Cancel</button>
+        <button class="btn-danger" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ NOTE EDIT MODAL ============ -->
+  <div class="modal-backdrop" id="modal-note">
+    <div class="modal-box">
+      <h3>Note</h3>
+      <input type="text" id="note-title-input" placeholder="Title">
+      <textarea id="note-content-input" placeholder="Write something…"></textarea>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="note-cancel">Cancel</button>
+        <button class="btn-primary" id="note-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ HOW TO USE MODAL ============ -->
+  <div class="modal-backdrop" id="modal-howto">
+    <div class="modal-box">
+      <h3>How the Vault works</h3>
+      <p>The vault hides behind the calculator. The very first time, type any number and press <b>=</b>, then type it again and press <b>=</b> to confirm — that becomes your vault password.</p>
+      <p>After that, open this menu and tap <b>Vault Mode</b>, then type your password and press <b>=</b> to open the vault. If Vault Mode isn't armed, entering the password just calculates like a normal number — nobody can tell it's a password.</p>
+      <div class="modal-actions"><button class="btn-primary" id="howto-close">Got it</button></div>
+    </div>
+  </div>
+
+  <!-- ============ FULLSCREEN PREVIEW ============ -->
+  <div class="preview-modal" id="preview-modal">
+    <div class="preview-top">
+      <span></span>
+      <button class="icon-btn" id="preview-close">✕</button>
+    </div>
+    <div class="preview-body" id="preview-body"></div>
+    <div class="preview-bottom">
+      <button id="preview-download">⇩ Download</button>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== TOAST ===================== */
+function showToast(msg, type){
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast' + (type ? ' '+type : '');
+  t.textContent = msg;
+  c.appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{
+    t.classList.remove('show');
+    setTimeout(()=>t.remove(), 300);
+  }, 2200);
+}
+
+/* ===================== GENERIC MODAL HELPERS ===================== */
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-backdrop').forEach(function(m){
+  m.addEventListener('click', function(e){ if(e.target === m) m.classList.remove('open'); });
+});
+
+function confirmDialog(title, text, onConfirm){
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-text').textContent = text;
+  openModal('modal-confirm');
+  const okBtn = document.getElementById('confirm-ok');
+  const cancelBtn = document.getElementById('confirm-cancel');
+  function cleanup(){
+    okBtn.removeEventListener('click', onOk);
+    cancelBtn.removeEventListener('click', onCancel);
+  }
+  function onOk(){ cleanup(); closeModal('modal-confirm'); onConfirm(); }
+  function onCancel(){ cleanup(); closeModal('modal-confirm'); }
+  okBtn.addEventListener('click', onOk);
+  cancelBtn.addEventListener('click', onCancel);
+}
+
+/* ===================== SCREEN NAV ===================== */
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+  document.getElementById('screen-'+name).classList.add('active');
+}
+
+/* ===================== DROPDOWN MENUS ===================== */
+function wireDropdown(btnId, menuId){
+  const btn = document.getElementById(btnId);
+  const menu = document.getElementById(menuId);
+  btn.addEventListener('click', function(e){
+    e.stopPropagation();
+    document.querySelectorAll('.dropdown').forEach(function(d){ if(d!==menu) d.classList.remove('open'); });
+    menu.classList.toggle('open');
+  });
+  document.addEventListener('click', function(e){
+    if(!menu.contains(e.target) && e.target!==btn) menu.classList.remove('open');
+  });
+}
+wireDropdown('calc-menu-btn','calc-menu');
+wireDropdown('vault-menu-btn','vault-menu');
+
+/* ===================== INDEXEDDB ===================== */
+const DB_NAME = 'vault_db_v2';
+const STORE = 'files_v2';
+let dbPromise = null;
+function openDB(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise(function(resolve, reject){
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = function(e){
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains(STORE)){
+        const store = db.createObjectStore(STORE, { keyPath:'id', autoIncrement:true });
+        store.createIndex('folder','folder',{unique:false});
+      }
+    };
+    req.onsuccess = function(e){ resolve(e.target.result); };
+    req.onerror = function(e){ reject(e.target.error); };
+  });
+  return dbPromise;
+}
+function dbAdd(record){
+  return openDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      const tx = db.transaction(STORE,'readwrite');
+      const req = tx.objectStore(STORE).add(record);
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function dbUpdate(record){
+  return openDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      const tx = db.transaction(STORE,'readwrite');
+      const req = tx.objectStore(STORE).put(record);
+      req.onsuccess = function(){ resolve(); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function dbGetByFolder(folder){
+  return openDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      const tx = db.transaction(STORE,'readonly');
+      const idx = tx.objectStore(STORE).index('folder');
+      const req = idx.getAll(folder);
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function dbDelete(ids){
+  return openDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      const tx = db.transaction(STORE,'readwrite');
+      const store = tx.objectStore(STORE);
+      ids.forEach(function(id){ store.delete(id); });
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  });
+}
+function dbClearAll(){
+  return openDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      const tx = db.transaction(STORE,'readwrite');
+      tx.objectStore(STORE).clear();
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  });
+}
+
+/* ===================== CALCULATOR ===================== */
+const calcHistoryEl = document.getElementById('calc-history');
+const calcCurrentEl = document.getElementById('calc-current');
+const calcPreviewEl = document.getElementById('calc-preview');
+
+const state = {
+  expr: '',
+  historyLine: '',
+  pendingSetupPin: null,
+  vaultArmed: false
+};
+
+function renderCalc(){
+  calcCurrentEl.textContent = state.expr === '' ? '0' : state.expr;
+  calcHistoryEl.textContent = state.historyLine;
+  // live preview
+  if(state.expr && /[0-9]$|\)$|%$/.test(state.expr.trim()) && /[+\-×÷%]/.test(state.expr)){
+    try{
+      const r = evaluateExpr(state.expr);
+      calcPreviewEl.textContent = (isFinite(r) && String(formatNumber(r)) !== state.expr) ? '= ' + formatNumber(r) : '';
+    }catch(e){ calcPreviewEl.textContent = ''; }
+  } else {
+    calcPreviewEl.textContent = '';
+  }
+}
+
+function updateMenuArmedIndicator(){
+  document.getElementById('calc-menu-btn').classList.toggle('armed', state.vaultArmed);
+}
+
+function sanitizeForEval(expr){
+  let e = expr.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');
+  e = e.replace(/(\d+(\.\d+)?)%/g, '($1/100)');
+  if(!/^[0-9+\-*/.() ]+$/.test(e)) throw new Error('invalid expression');
+  return e;
+}
+function evaluateExpr(expr){
+  const safe = sanitizeForEval(expr);
+  // eslint-disable-next-line no-new-func
+  const result = Function('"use strict";return (' + safe + ')')();
+  if(typeof result !== 'number' || !isFinite(result)) throw new Error('math error');
+  return result;
+}
+function formatNumber(n){
+  if(Math.abs(n) < 1e-12) n = 0;
+  let s = n.toPrecision(12);
+  if(s.indexOf('e') === -1 && s.indexOf('.') !== -1){
+    s = s.replace(/0+$/,'').replace(/\.$/,'');
+  } else if(s.indexOf('e')===-1) {
+    s = String(parseFloat(s));
+  }
+  const num = parseFloat(s);
+  return String(num);
+}
+
+function appendVal(v){
+  if(state.expr === 'Error') state.expr = '';
+  state.expr += v;
+  renderCalc();
+}
+function clearAll(){
+  state.expr = '';
+  state.historyLine = '';
+  state.pendingSetupPin = null;
+  renderCalc();
+}
+function backspace(){
+  if(state.expr === 'Error'){ state.expr=''; }
+  else state.expr = state.expr.slice(0, -1);
+  renderCalc();
+}
+function toggleParen(){
+  const opens = (state.expr.match(/\(/g)||[]).length;
+  const closes = (state.expr.match(/\)/g)||[]).length;
+  state.expr += (opens > closes) ? ')' : '(';
+  renderCalc();
+}
+function toggleSign(){
+  const m = state.expr.match(/(\d+\.?\d*)$/);
+  if(!m){ renderCalc(); return; }
+  const start = state.expr.length - m[0].length;
+  const before = state.expr.slice(0, start);
+  if(before.slice(-1) === '-'){
+    const prevChar = before.slice(-2,-1);
+    if(prevChar === '' || /[+\-×÷(]/.test(prevChar)){
+      state.expr = before.slice(0,-1) + m[0];
+    } else {
+      state.expr = before + '-' + m[0];
+    }
+  } else {
+    state.expr = before + '-' + m[0];
+  }
+  renderCalc();
+}
+
+function computeAndShow(raw){
+  try{
+    const result = evaluateExpr(raw);
+    state.historyLine = raw.replace(/-/g,'−') + ' =';
+    state.expr = formatNumber(result);
+  }catch(err){
+    state.historyLine = raw + ' =';
+    state.expr = 'Error';
+  }
+  renderCalc();
+}
+
+function handlePin(pin){
+  const stored = localStorage.getItem('vaultPassword');
+  if(!stored){
+    if(state.pendingSetupPin === null){
+      state.pendingSetupPin = pin;
+      state.expr = '';
+      state.historyLine = 'Enter it again to confirm';
+      renderCalc();
+      showToast('Password set — enter it again to confirm', 'ok');
+    } else if(pin === state.pendingSetupPin){
+      localStorage.setItem('vaultPassword', pin);
+      state.pendingSetupPin = null;
+      state.expr = '';
+      state.historyLine = '';
+      renderCalc();
+      showToast('Vault password created', 'ok');
+    } else {
+      state.pendingSetupPin = null;
+      state.expr = '';
+      state.historyLine = '';
+      renderCalc();
+      showToast("Didn't match — try setting it again", 'danger');
+    }
+    return true;
+  }
+  if(state.vaultArmed){
+    state.vaultArmed = false;
+    updateMenuArmedIndicator();
+    if(pin === stored){
+      state.expr = '';
+      state.historyLine = '';
+      renderCalc();
+      openVault();
+    } else {
+      showToast('Incorrect password', 'danger');
+      computeAndShow(pin);
+    }
+    return true;
+  }
+  return false;
+}
+
+function pressEquals(){
+  const raw = state.expr;
+  if(raw.trim() === '') return;
+  const isPin = /^\d+$/.test(raw);
+  if(isPin && handlePin(raw)) return;
+  if(state.vaultArmed){ state.vaultArmed = false; updateMenuArmedIndicator(); }
+  computeAndShow(raw);
+}
+
+document.getElementById('calc-pad').addEventListener('click', function(e){
+  const btn = e.target.closest('.key');
+  if(!btn) return;
+  const val = btn.getAttribute('data-val');
+  const act = btn.getAttribute('data-act');
+  if(val !== null){ appendVal(val); return; }
+  switch(act){
+    case 'ac': clearAll(); break;
+    case 'back': backspace(); break;
+    case 'paren': toggleParen(); break;
+    case 'sign': toggleSign(); break;
+    case 'equals': pressEquals(); break;
+  }
+});
+
+window.addEventListener('keydown', function(e){
+  if(document.querySelector('.modal-backdrop.open')) return;
+  if(!document.getElementById('screen-calc').classList.contains('active')) return;
+  const k = e.key;
+  if(/^[0-9.]$/.test(k)){ appendVal(k); return; }
+  if(k === '+' ){ appendVal('+'); return; }
+  if(k === '-'){ appendVal('-'); return; }
+  if(k === '*'){ appendVal('×'); return; }
+  if(k === '/'){ appendVal('÷'); return; }
+  if(k === '%'){ appendVal('%'); return; }
+  if(k === '(' || k === ')'){ appendVal(k); return; }
+  if(k === 'Enter' || k === '='){ e.preventDefault(); pressEquals(); return; }
+  if(k === 'Backspace'){ backspace(); return; }
+  if(k === 'Escape'){ clearAll(); return; }
+});
+
+renderCalc();
+
+/* ===================== VAULT MODE ARM ===================== */
+document.getElementById('menu-vault-mode').addEventListener('click', function(){
+  document.getElementById('calc-menu').classList.remove('open');
+  state.vaultArmed = true;
+  updateMenuArmedIndicator();
+  const overlay = document.getElementById('vault-arm-overlay');
+  overlay.classList.add('show');
+  setTimeout(function(){ overlay.classList.remove('show'); }, 1000);
+});
+
+document.getElementById('menu-howto').addEventListener('click', function(){
+  document.getElementById('calc-menu').classList.remove('open');
+  openModal('modal-howto');
+});
+document.getElementById('howto-close').addEventListener('click', function(){ closeModal('modal-howto'); });
+
+/* ===================== PWA INSTALL ===================== */
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+document.getElementById('menu-install').addEventListener('click', function(){
+  document.getElementById('calc-menu').classList.remove('open');
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.finally(function(){ deferredInstallPrompt = null; });
+  } else {
+    showToast('Install from your browser menu, or it may already be installed', 'ok');
+  }
+});
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('./sw.js').catch(function(){ /* offline registration best-effort */ });
+  });
+}
+
+/* ===================== VAULT HOME ===================== */
+function refreshVaultCounts(){
+  ['photos','videos','audio','notes'].forEach(function(key){
+    dbGetByFolder(key).then(function(items){
+      document.getElementById('count-'+key).textContent = items.length + (items.length===1?' item':' items');
+    });
+  });
+}
+function openVault(){
+  showScreen('vault-home');
+  refreshVaultCounts();
+}
+document.querySelectorAll('.folder-card').forEach(function(card){
+  card.addEventListener('click', function(){ openFolder(card.getAttribute('data-folder')); });
+});
+
+document.getElementById('vh-close').addEventListener('click', function(){
+  document.getElementById('vault-menu').classList.remove('open');
+  showScreen('calc');
+});
+document.getElementById('vh-clear').addEventListener('click', function(){
+  document.getElementById('vault-menu').classList.remove('open');
+  confirmDialog('Clear vault?', 'This permanently deletes every photo, video, audio file and note in the vault.', function(){
+    dbClearAll().then(function(){ refreshVaultCounts(); showToast('Vault cleared', 'ok'); });
+  });
+});
+document.getElementById('vh-reset-pw').addEventListener('click', function(){
+  document.getElementById('vault-menu').classList.remove('open');
+  confirmDialog('Reset password?', 'Your vault password will be removed. Next time you type a number and press = on the calculator, it will become the new password.', function(){
+    localStorage.removeItem('vaultPassword');
+    state.pendingSetupPin = null;
+    showToast('Password reset — set a new one from the calculator', 'ok');
+  });
+});
+
+/* ===================== FOLDER DETAIL ===================== */
+const FOLDER_META = {
+  photos:{icon:'🖼', title:'Photos', kind:'gallery', accept:'image/*'},
+  videos:{icon:'🎬', title:'Videos', kind:'gallery', accept:'video/*'},
+  audio:{icon:'🎧', title:'Audio', kind:'audio', accept:'audio/*'},
+  notes:{icon:'📝', title:'Notes', kind:'notes', accept:''}
+};
+
+const folderState = {
+  key:null, items:[], objectUrls:[], selectMode:false, selectedIds:new Set()
+};
+
+function revokeUrls(){
+  folderState.objectUrls.forEach(function(u){ URL.revokeObjectURL(u); });
+  folderState.objectUrls = [];
+}
+
+function openFolder(key){
+  revokeUrls();
+  folderState.key = key;
+  folderState.selectMode = false;
+  folderState.selectedIds = new Set();
+  showScreen('folder');
+  renderFolderHeader();
+  loadFolderItems();
+}
+document.getElementById('folder-back').addEventListener('click', function(){
+  revokeUrls();
+  showScreen('vault-home');
+  refreshVaultCounts();
+});
+
+function renderFolderHeader(){
+  const meta = FOLDER_META[folderState.key];
+  document.getElementById('folder-t-icon').textContent = meta.icon;
+  document.getElementById('folder-t-text').textContent = meta.title;
+  const actionsEl = document.getElementById('folder-actions');
+  actionsEl.innerHTML = '';
+  if(meta.kind === 'notes'){
+    const btn = document.createElement('button');
+    btn.className = 'btn-pill'; btn.id = 'notes-new';
+    btn.textContent = '+ New Note';
+    btn.addEventListener('click', function(){ openNoteEditor(null); });
+    actionsEl.appendChild(btn);
+  } else {
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'icon-btn'; saveBtn.textContent = '⇩';
+    saveBtn.title = 'Save';
+    saveBtn.addEventListener('click', function(){ openModal('modal-save'); });
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'icon-btn'; delBtn.textContent = '🗑';
+    delBtn.title = 'Delete';
+    delBtn.addEventListener('click', function(){
+      if(!folderState.selectMode || folderState.selectedIds.size === 0){
+        showToast('Long-press an item to select it first', 'danger'); return;
+      }
+      deleteSelected();
+    });
+
+    const uploadWrap = document.createElement('div');
+    uploadWrap.className = 'upload-group';
+    const uploadBtn = document.createElement('button');
+    uploadBtn.className = 'btn-pill small'; uploadBtn.textContent = '+ Upload';
+    uploadBtn.addEventListener('click', function(){ openModal('modal-upload'); });
+    const uploadArrow = document.createElement('button');
+    uploadArrow.className = 'upload-arrow'; uploadArrow.textContent = '≡';
+    uploadArrow.addEventListener('click', function(){ openModal('modal-upload'); });
+    uploadWrap.appendChild(uploadBtn); uploadWrap.appendChild(uploadArrow);
+
+    actionsEl.appendChild(saveBtn);
+    actionsEl.appendChild(delBtn);
+    actionsEl.appendChild(uploadWrap);
+  }
+}
+
+function loadFolderItems(){
+  const body = document.getElementById('folder-body');
+  body.innerHTML = '<div class="empty-state"><div class="e-icon">⏳</div><div class="e-text">Loading…</div></div>';
+  dbGetByFolder(folderState.key).then(function(items){
+    items.sort(function(a,b){ return (b.createdAt||0) - (a.createdAt||0); });
+    folderState.items = items;
+    document.getElementById('folder-t-count').textContent = items.length + (items.length===1?' item':' items');
+    renderFolderBody();
+  });
+}
+
+function renderFolderBody(){
+  const meta = FOLDER_META[folderState.key];
+  const body = document.getElementById('folder-body');
+  const items = folderState.items;
+
+  if(items.length === 0){
+    body.innerHTML = '<div class="empty-state"><div class="e-icon">'+meta.icon+'</div><div class="e-text">Nothing here yet</div></div>';
+    updateSelectBar();
+    return;
+  }
+
+  if(meta.kind === 'gallery'){
+    revokeUrls();
+    const grid = document.createElement('div');
+    grid.className = 'gallery-grid' + (folderState.selectMode ? ' select-mode' : '');
+    items.forEach(function(item){
+      const url = URL.createObjectURL(item.blob);
+      folderState.objectUrls.push(url);
+      const cell = document.createElement('div');
+      cell.className = 'grid-item' + (folderState.selectedIds.has(item.id) ? ' selected' : '');
+      cell.setAttribute('data-id', item.id);
+      const media = document.createElement(item.folder === 'videos' ? 'video' : 'img');
+      if(item.folder === 'videos'){ media.muted = true; media.src = url; media.preload = 'metadata'; }
+      else { media.src = url; }
+      cell.appendChild(media);
+      if(item.folder === 'videos'){
+        const badge = document.createElement('div'); badge.className='play-badge'; badge.textContent='▶';
+        cell.appendChild(badge);
+      }
+      const chk = document.createElement('div'); chk.className = 'chk';
+      cell.appendChild(chk);
+      attachSelectHandlers(cell, item);
+      grid.appendChild(cell);
+    });
+    body.innerHTML = '';
+    body.appendChild(grid);
+  } else if(meta.kind === 'audio'){
+    revokeUrls();
+    const list = document.createElement('div');
+    list.className = 'audio-list' + (folderState.selectMode ? ' select-mode' : '');
+    items.forEach(function(item){
+      const url = URL.createObjectURL(item.blob);
+      folderState.objectUrls.push(url);
+      const row = document.createElement('div');
+      row.className = 'audio-row' + (folderState.selectedIds.has(item.id) ? ' selected' : '');
+      row.setAttribute('data-id', item.id);
+      const chk = document.createElement('div'); chk.className = 'chk';
+      const main = document.createElement('div'); main.className = 'a-main';
+      const name = document.createElement('div'); name.className = 'a-name'; name.textContent = item.name || 'audio';
+      const audio = document.createElement('audio'); audio.controls = true; audio.src = url;
+      main.appendChild(name); main.appendChild(audio);
+      row.appendChild(chk); row.appendChild(main);
+      attachSelectHandlers(row, item);
+      list.appendChild(row);
+    });
+    body.innerHTML = '';
+    body.appendChild(list);
+  } else if(meta.kind === 'notes'){
+    const list = document.createElement('div');
+    list.className = 'notes-list';
+    items.forEach(function(item){
+      const card = document.createElement('div'); card.className = 'note-card';
+      const title = document.createElement('div'); title.className = 'n-title'; title.textContent = item.title || 'Untitled';
+      const bodyEl = document.createElement('div'); bodyEl.className = 'n-body'; bodyEl.textContent = item.content || '';
+      const actions = document.createElement('div'); actions.className = 'n-actions';
+      const editBtn = document.createElement('button'); editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', function(){ openNoteEditor(item); });
+      const saveBtn = document.createElement('button'); saveBtn.className='ok'; saveBtn.textContent = 'Save .txt';
+      saveBtn.addEventListener('click', function(){ downloadNote(item); });
+      const delBtn = document.createElement('button'); delBtn.className='danger'; delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', function(){
+        confirmDialog('Delete note?', 'This note will be permanently deleted.', function(){
+          dbDelete([item.id]).then(function(){ showToast('Note deleted','ok'); loadFolderItems(); });
+        });
+      });
+      actions.appendChild(editBtn); actions.appendChild(saveBtn); actions.appendChild(delBtn);
+      card.appendChild(title); card.appendChild(bodyEl); card.appendChild(actions);
+      list.appendChild(card);
+    });
+    body.innerHTML = '';
+    body.appendChild(list);
+  }
+  updateSelectBar();
+}
+
+/* select mode: long-press / right-click / tap-to-toggle / tap-to-preview */
+function attachSelectHandlers(el, item){
+  let pressTimer = null;
+  function startPress(){
+    pressTimer = setTimeout(function(){
+      pressTimer = null;
+      enterSelectMode(item.id);
+    }, 550);
+  }
+  function cancelPress(){ if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; } }
+
+  el.addEventListener('touchstart', startPress, {passive:true});
+  el.addEventListener('touchend', cancelPress);
+  el.addEventListener('touchmove', cancelPress);
+  el.addEventListener('mousedown', startPress);
+  el.addEventListener('mouseup', cancelPress);
+  el.addEventListener('mouseleave', cancelPress);
+  el.addEventListener('contextmenu', function(e){
+    e.preventDefault();
+    cancelPress();
+    enterSelectMode(item.id);
+  });
+  el.addEventListener('click', function(e){
+    if(pressTimer){ cancelPress(); }
+    if(folderState.selectMode){
+      toggleSelect(item.id);
+    } else if(FOLDER_META[folderState.key].kind === 'gallery'){
+      openPreview(item);
+    }
+  });
+}
+
+function enterSelectMode(id){
+  folderState.selectMode = true;
+  folderState.selectedIds.add(id);
+  renderFolderBody();
+}
+function toggleSelect(id){
+  if(folderState.selectedIds.has(id)) folderState.selectedIds.delete(id);
+  else folderState.selectedIds.add(id);
+  if(folderState.selectedIds.size === 0) folderState.selectMode = false;
+  renderFolderBody();
+}
+function exitSelectMode(){
+  folderState.selectMode = false;
+  folderState.selectedIds.clear();
+  renderFolderBody();
+}
+function updateSelectBar(){
+  const bar = document.getElementById('select-bar');
+  if(folderState.selectMode && folderState.selectedIds.size > 0){
+    bar.classList.add('show');
+    document.getElementById('sb-count').textContent = folderState.selectedIds.size + ' selected';
+  } else {
+    bar.classList.remove('show');
+  }
+}
+document.getElementById('sb-cancel').addEventListener('click', exitSelectMode);
+document.getElementById('sb-save').addEventListener('click', function(){
+  const items = folderState.items.filter(function(i){ return folderState.selectedIds.has(i.id); });
+  if(items.length === 0){ showToast('Nothing selected', 'danger'); return; }
+  downloadItems(items);
+});
+document.getElementById('sb-delete').addEventListener('click', deleteSelected);
+
+function deleteSelected(){
+  const ids = Array.from(folderState.selectedIds);
+  if(ids.length === 0) return;
+  confirmDialog('Delete '+ids.length+' item'+(ids.length===1?'':'s')+'?', 'This cannot be undone.', function(){
+    dbDelete(ids).then(function(){
+      showToast('Deleted', 'ok');
+      exitSelectMode();
+      loadFolderItems();
+    });
+  });
+}
+
+/* ===================== SAVE / DOWNLOAD ===================== */
+document.getElementById('save-selected').addEventListener('click', function(){
+  closeModal('modal-save');
+  const items = folderState.items.filter(function(i){ return folderState.selectedIds.has(i.id); });
+  if(items.length === 0){ showToast('Select items first', 'danger'); return; }
+  downloadItems(items);
+});
+document.getElementById('save-all').addEventListener('click', function(){
+  closeModal('modal-save');
+  if(folderState.items.length === 0){ showToast('Nothing to download', 'danger'); return; }
+  downloadItems(folderState.items);
+});
+document.getElementById('save-cancel').addEventListener('click', function(){ closeModal('modal-save'); });
+
+function downloadItems(items){
+  showToast('Downloading '+items.length+' file'+(items.length===1?'':'s')+'…', 'ok');
+  let i = 0;
+  function next(){
+    if(i >= items.length) return;
+    const item = items[i++];
+    const url = URL.createObjectURL(item.blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = item.name || ('file-'+item.id);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+    setTimeout(next, 350);
+  }
+  next();
+}
+
+/* ===================== UPLOAD ===================== */
+const fileInput = document.getElementById('file-input');
+document.getElementById('upload-single').addEventListener('click', function(){
+  closeModal('modal-upload');
+  triggerUpload(false);
+});
+document.getElementById('upload-multi').addEventListener('click', function(){
+  closeModal('modal-upload');
+  triggerUpload(true);
+});
+document.getElementById('upload-cancel').addEventListener('click', function(){ closeModal('modal-upload'); });
+
+function triggerUpload(multi){
+  const meta = FOLDER_META[folderState.key];
+  fileInput.accept = meta.accept;
+  fileInput.multiple = multi;
+  fileInput.value = '';
+  fileInput.click();
+}
+fileInput.addEventListener('change', function(){
+  const files = Array.from(fileInput.files || []);
+  if(files.length === 0) return;
+  const folder = folderState.key;
+  Promise.all(files.map(function(file){
+    return dbAdd({ folder:folder, name:file.name, type:file.type, blob:file, createdAt:Date.now() });
+  })).then(function(){
+    showToast(files.length + ' file' + (files.length===1?'':'s') + ' added', 'ok');
+    loadFolderItems();
+  });
+});
+
+/* ===================== PREVIEW MODAL ===================== */
+let currentPreviewItem = null;
+function openPreview(item){
+  currentPreviewItem = item;
+  const body = document.getElementById('preview-body');
+  body.innerHTML = '';
+  const url = URL.createObjectURL(item.blob);
+  const media = document.createElement(item.folder === 'videos' ? 'video' : 'img');
+  media.src = url;
+  if(item.folder === 'videos'){ media.controls = true; media.autoplay = false; }
+  body.appendChild(media);
+  document.getElementById('preview-modal').classList.add('open');
+  document.getElementById('preview-modal').dataset.url = url;
+}
+document.getElementById('preview-close').addEventListener('click', closePreview);
+function closePreview(){
+  const modal = document.getElementById('preview-modal');
+  modal.classList.remove('open');
+  const url = modal.dataset.url;
+  if(url) setTimeout(function(){ URL.revokeObjectURL(url); }, 500);
+  currentPreviewItem = null;
+}
+document.getElementById('preview-download').addEventListener('click', function(){
+  if(!currentPreviewItem) return;
+  downloadItems([currentPreviewItem]);
+});
+
+/* ===================== NOTES ===================== */
+let editingNoteId = null;
+function openNoteEditor(note){
+  editingNoteId = note ? note.id : null;
+  document.getElementById('note-title-input').value = note ? (note.title||'') : '';
+  document.getElementById('note-content-input').value = note ? (note.content||'') : '';
+  openModal('modal-note');
+}
+document.getElementById('note-cancel').addEventListener('click', function(){ closeModal('modal-note'); });
+document.getElementById('note-save').addEventListener('click', function(){
+  const title = document.getElementById('note-title-input').value.trim() || 'Untitled';
+  const content = document.getElementById('note-content-input').value;
+  const record = { folder:'notes', title:title, content:content, createdAt: Date.now() };
+  const finish = function(){ closeModal('modal-note'); showToast('Note saved','ok'); loadFolderItems(); };
+  if(editingNoteId){
+    record.id = editingNoteId;
+    const existing = folderState.items.find(function(i){ return i.id === editingNoteId; });
+    if(existing) record.createdAt = existing.createdAt;
+    dbUpdate(record).then(finish);
+  } else {
+    dbAdd(record).then(finish);
+  }
+});
+function downloadNote(item){
+  const blob = new Blob([(item.title||'Untitled') + '\n\n' + (item.content||'')], {type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = (item.title || 'note') + '.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+  showToast('Note downloaded', 'ok');
+}
+
+})();
+</script>
+</body>
+</html>
